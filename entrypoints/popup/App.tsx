@@ -50,7 +50,7 @@ export default function App() {
       <header className="mb-3 flex items-center justify-between">
         <h1 className="flex items-center gap-2 font-bold tracking-tight">
           <img src={logo} alt="" className="size-5" />
-          EnvSwitcher
+          {browser.runtime.getManifest().name}
         </h1>
         <div className="flex items-center gap-1">
           {update && (
