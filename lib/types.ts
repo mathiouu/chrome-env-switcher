@@ -1,4 +1,5 @@
 export type OpenMode = 'same' | 'new' | 'ask';
+export type Language = 'auto' | 'fr' | 'en';
 
 export interface Environment {
   id: string;
@@ -22,6 +23,8 @@ export interface Settings {
   keepPath: boolean;
   keepQuery: boolean;
   keepHash: boolean;
+  /** Missing in configs saved before i18n: treated as 'auto'. */
+  language?: Language;
 }
 
 export interface Config {

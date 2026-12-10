@@ -1,9 +1,10 @@
-import type { Config, Environment, OpenMode, Platform } from './types';
+import type { Messages } from './i18n';
+import type { Config, Environment, Language, OpenMode, Platform } from './types';
 import { validatePlatforms } from './url';
 
 export const DEFAULT_CONFIG: Config = {
   platforms: [],
-  settings: { openMode: 'same', keepPath: true, keepQuery: true, keepHash: true },
+  settings: { openMode: 'same', keepPath: true, keepQuery: true, keepHash: true, language: 'auto' },
 };
 
 /** Deep equality that ignores key order (chrome.storage returns objects with sorted keys). */
@@ -17,14 +18,14 @@ const FORMAT_VERSION = 1;
 export const exportConfig = (config: Config) => JSON.stringify({ app: 'EnvSwitcher', version: FORMAT_VERSION, ...config }, null, 2);
 
 /** Parses an imported file (untrusted): keeps only known fields, fresh ids, throws a readable error if invalid. */
-export function parseConfig(text: string): Config {
+export function parseConfig(text: string, t: Messages): Config {
   let data: any;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("Ce fichier n'est pas un JSON valide.");
+    throw new Error(t.invalidJson);
   }
-  if (!Array.isArray(data?.platforms)) throw new Error('Format inattendu : la liste « platforms » est absente.');
+  if (!Array.isArray(data?.platforms)) throw new Error(t.missingPlatforms);
 
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
   const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
@@ -39,12 +40,13 @@ export function parseConfig(text: string): Config {
       color: /^#[0-9a-f]{6}$/i.test(str(e?.color)) ? e.color : '#71717a',
     })),
   }));
-  const errors = validatePlatforms(platforms);
+  const errors = validatePlatforms(platforms, t);
   if (errors.length) throw new Error(errors.join('\n'));
 
   const s = data.settings ?? {};
   const d = DEFAULT_CONFIG.settings;
   const modes: OpenMode[] = ['same', 'new', 'ask'];
+  const languages: Language[] = ['auto', 'fr', 'en'];
   return {
     platforms,
     settings: {
@@ -52,6 +54,7 @@ export function parseConfig(text: string): Config {
       keepPath: bool(s.keepPath, d.keepPath),
       keepQuery: bool(s.keepQuery, d.keepQuery),
       keepHash: bool(s.keepHash, d.keepHash),
+      language: languages.includes(s.language) ? s.language : d.language,
     },
   };
 }

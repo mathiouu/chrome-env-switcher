@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { messages } from './i18n';
 import type { Platform, Settings } from './types';
 import { buildTargetUrl, detect, validatePlatforms } from './url';
+
+const t = messages('fr');
 
 const env = (id: string, url: string) => ({ id, name: id, url, color: '#000000' });
 const portal: Platform = { id: 'p', name: 'Portal', envs: [env('dev', 'https://dev.customer.com'), env('stg', 'https://staging.customer.com'), env('prod', 'https://customer.com')] };
@@ -42,8 +45,8 @@ describe('buildTargetUrl', () => {
 describe('validatePlatforms', () => {
   it('rejects bad protocols, empty names and duplicate bases', () => {
     const bad: Platform = { id: 'b', name: '', envs: [env('x', 'ftp://a.com'), env('y', 'https://customer.com/')] };
-    const errors = validatePlatforms([portal, bad]);
+    const errors = validatePlatforms([portal, bad], t);
     expect(errors).toHaveLength(3);
-    expect(validatePlatforms([portal, admin])).toEqual([]);
+    expect(validatePlatforms([portal, admin], t)).toEqual([]);
   });
 });

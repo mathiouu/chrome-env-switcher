@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
+import { messages } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Platform } from '@/lib/types';
 import { buildTargetUrl, detect } from '@/lib/url';
@@ -24,6 +25,8 @@ export default function App() {
   }, []);
 
   if (!config) return null;
+  const t = messages(config.settings.language);
+  document.documentElement.lang = t.lang;
   const current = tab.url ? detect(config.platforms, tab.url) : null;
   // The current platform is already shown above: don't repeat it in the list.
   const sorted = config.platforms.filter((p) => p.id !== current?.platform.id).sort(byName);
@@ -56,7 +59,7 @@ export default function App() {
           {update && (
             <button
               onClick={() => setShowUpdate(!showUpdate)}
-              title="Nouvelle version disponible"
+              title={t.newVersionTitle}
               className="flex items-center gap-1 rounded px-2 py-1 text-xs text-orange-400 hover:bg-zinc-800"
             >
               <span className="size-2 rounded-full bg-orange-500" />v{update}
@@ -66,7 +69,7 @@ export default function App() {
             onClick={() => browser.runtime.openOptionsPage()}
             className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
           >
-            ⚙ Paramètres
+              {t.settings}
           </button>
         </div>
       </header>
@@ -74,19 +77,17 @@ export default function App() {
       {update && showUpdate && (
         <section className="mb-3 rounded-lg border border-orange-500/40 bg-zinc-900 p-3 text-xs">
           <p className="mb-2 text-zinc-300">
-            Nouvelle version <span className="font-semibold text-orange-400">v{update}</span> disponible
-            (actuelle v{browser.runtime.getManifest().version}).
+            {t.newVersion} <span className="font-semibold text-orange-400">v{update}</span> {t.available}
+            ({t.current} v{browser.runtime.getManifest().version}).
           </p>
           <ol className="mb-2 list-decimal space-y-0.5 pl-4 text-zinc-400">
-            <li>Téléchargez le zip.</li>
-            <li>Décompressez-le par-dessus le dossier de l'extension.</li>
-            <li>Rechargez l'extension.</li>
+            {t.updateSteps.map((s) => <li key={s}>{s}</li>)}
           </ol>
           <div className="flex gap-2">
-            <button onClick={() => browser.tabs.create({ url: DOWNLOAD_URL })} className="flex-1 rounded-md bg-orange-600 py-1.5 font-medium hover:bg-orange-500">Télécharger</button>
-            <button onClick={() => browser.runtime.reload()} className="flex-1 rounded-md bg-zinc-700 py-1.5 font-medium hover:bg-zinc-600">Recharger</button>
+            <button onClick={() => browser.tabs.create({ url: DOWNLOAD_URL })} className="flex-1 rounded-md bg-orange-600 py-1.5 font-medium hover:bg-orange-500">{t.download}</button>
+            <button onClick={() => browser.runtime.reload()} className="flex-1 rounded-md bg-zinc-700 py-1.5 font-medium hover:bg-zinc-600">{t.reload}</button>
           </div>
-          <a href={README_URL} target="_blank" className="mt-2 block text-center text-sky-400 hover:underline">Comment faire ?</a>
+          <a href={README_URL} target="_blank" className="mt-2 block text-center text-sky-400 hover:underline">{t.howTo}</a>
         </section>
       )}
 
@@ -96,7 +97,7 @@ export default function App() {
           style={{ borderColor: current.env.color }}
         >
           <p className="mb-2 text-xs text-zinc-400">
-            Vous êtes sur <span className="font-semibold text-zinc-100">{current.platform.icon} {current.platform.name}</span>
+            {t.youAreOn} <span className="font-semibold text-zinc-100">{current.platform.icon} {current.platform.name}</span>
             {' · '}
             <span className="font-semibold" style={{ color: current.env.color }}>{current.env.name}</span>
           </p>
@@ -110,16 +111,16 @@ export default function App() {
 
       {config.platforms.length === 0 ? (
         <p className="py-6 text-center text-zinc-400">
-          Aucune plateforme configurée.
+          {t.noPlatformConfigured}
           <br />
           <button onClick={() => browser.runtime.openOptionsPage()} className="mt-2 text-sky-400 hover:underline">
-            Ajouter une plateforme
+            {t.addPlatform}
           </button>
         </p>
       ) : sorted.length > 0 && (
         <section>
           <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            {current ? 'Autres plateformes' : 'Toutes les plateformes'}
+            {current ? t.otherPlatforms : t.allPlatforms}
           </h2>
           <ul className="max-h-96 space-y-2 overflow-y-auto">
             {shown.map((p) => (
@@ -135,7 +136,7 @@ export default function App() {
           </ul>
           {sorted.length > VISIBLE && (
             <button onClick={() => setExpanded(!expanded)} className="mt-2 w-full rounded-md py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100">
-              {expanded ? 'Voir moins' : `Voir plus (${sorted.length - VISIBLE})`}
+              {expanded ? t.showLess : t.showMore(sorted.length - VISIBLE)}
             </button>
           )}
         </section>
@@ -146,9 +147,9 @@ export default function App() {
           <div className="w-full rounded-lg bg-zinc-900 p-3">
             <p className="mb-2 truncate text-xs text-zinc-400" title={pending}>{pending}</p>
             <div className="flex gap-2">
-              <button onClick={() => open(pending, 'same')} className="flex-1 rounded-md bg-sky-600 py-1.5 font-medium hover:bg-sky-500">Même onglet</button>
-              <button onClick={() => open(pending, 'new')} className="flex-1 rounded-md bg-zinc-700 py-1.5 font-medium hover:bg-zinc-600">Nouvel onglet</button>
-              <button onClick={() => setPending(null)} className="rounded-md px-2 text-zinc-400 hover:text-zinc-100" aria-label="Annuler">✕</button>
+              <button onClick={() => open(pending, 'same')} className="flex-1 rounded-md bg-sky-600 py-1.5 font-medium hover:bg-sky-500">{t.sameTab}</button>
+              <button onClick={() => open(pending, 'new')} className="flex-1 rounded-md bg-zinc-700 py-1.5 font-medium hover:bg-zinc-600">{t.newTab}</button>
+              <button onClick={() => setPending(null)} className="rounded-md px-2 text-zinc-400 hover:text-zinc-100" aria-label={t.cancel}>✕</button>
             </div>
           </div>
         </div>

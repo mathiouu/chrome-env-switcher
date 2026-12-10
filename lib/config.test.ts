@@ -1,26 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { messages } from './i18n';
 import { exportConfig, parseConfig, sameData } from './config';
 import type { Config } from './types';
 
+const t = messages('fr');
+
 const config: Config = {
   platforms: [{ id: 'p', name: 'Portal', icon: '🚀', envs: [{ id: 'd', name: 'DEV', url: 'https://dev.x.com', color: '#22c55e' }] }],
-  settings: { openMode: 'ask', keepPath: true, keepQuery: false, keepHash: true },
+  settings: { openMode: 'ask', language: 'en', keepPath: true, keepQuery: false, keepHash: true },
 };
 const noIds = (c: Config) => JSON.parse(JSON.stringify(c, (k, v) => (k === 'id' ? undefined : v)));
 
 describe('import / export', () => {
   it('round-trips', () => {
-    expect(noIds(parseConfig(exportConfig(config)))).toEqual(noIds(config));
+    expect(noIds(parseConfig(exportConfig(config), t))).toEqual(noIds(config));
   });
   it('fills missing settings and colors with defaults', () => {
-    const c = parseConfig('{"platforms":[{"name":"A","envs":[{"name":"DEV","url":"https://a.com"}]}]}');
+    const c = parseConfig('{"platforms":[{"name":"A","envs":[{"name":"DEV","url":"https://a.com"}]}]}', t);
     expect(c.settings.openMode).toBe('same');
     expect(c.platforms[0]!.envs[0]!.color).toBe('#71717a');
   });
   it('rejects garbage and invalid platforms', () => {
-    expect(() => parseConfig('nope')).toThrow('JSON');
-    expect(() => parseConfig('{"foo":1}')).toThrow('platforms');
-    expect(() => parseConfig('{"platforms":[{"name":"A","envs":[{"name":"X","url":"javascript:alert(1)"}]}]}')).toThrow('URL invalide');
+    expect(() => parseConfig('nope', t)).toThrow('JSON');
+    expect(() => parseConfig('{"foo":1}', t)).toThrow('platforms');
+    expect(() => parseConfig('{"platforms":[{"name":"A","envs":[{"name":"X","url":"javascript:alert(1)"}]}]}', t)).toThrow('URL invalide');
   });
 });
 

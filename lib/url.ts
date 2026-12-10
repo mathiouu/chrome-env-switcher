@@ -1,3 +1,4 @@
+import type { Messages } from './i18n';
 import type { Environment, Platform, Settings } from './types';
 
 /** Parses a configured base URL; only http(s) is accepted. */
@@ -71,23 +72,23 @@ export function buildTargetUrl(
 }
 
 /** Returns human-readable errors; empty when the platforms can be saved. */
-export function validatePlatforms(platforms: Platform[]): string[] {
+export function validatePlatforms(platforms: Platform[], t: Messages): string[] {
   const errors: string[] = [];
   const seen = new Map<string, string>();
   platforms.forEach((p, i) => {
-    const pName = p.name.trim() || `Plateforme n°${i + 1}`;
-    if (!p.name.trim()) errors.push(`${pName} : nom requis.`);
+    const pName = p.name.trim() || t.platformN(i + 1);
+    if (!p.name.trim()) errors.push(t.nameRequired(pName));
     p.envs.forEach((e, j) => {
-      const label = `${pName} / ${e.name.trim() || `env n°${j + 1}`}`;
-      if (!e.name.trim()) errors.push(`${label} : nom requis.`);
+      const label = `${pName} / ${e.name.trim() || t.envN(j + 1)}`;
+      if (!e.name.trim()) errors.push(t.nameRequired(label));
       const u = parseBaseUrl(e.url);
       if (!u) {
-        errors.push(`${label} : URL invalide (http ou https uniquement).`);
+        errors.push(t.invalidUrl(label));
         return;
       }
       const key = baseKey(u);
       const other = seen.get(key);
-      if (other) errors.push(`${label} et ${other} ont la même URL de base.`);
+      if (other) errors.push(t.sameBaseUrl(label, other));
       else seen.set(key, label);
     });
   });
