@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+/* Tailwind v4 preflight resets buttons to cursor: default; restore the pointer everywhere. */
+@layer base {
+  button:not(:disabled),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="color"],
+  label:has(input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}

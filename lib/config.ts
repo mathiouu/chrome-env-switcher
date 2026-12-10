@@ -1,0 +1,57 @@
+import type { Config, Environment, OpenMode, Platform } from './types';
+import { validatePlatforms } from './url';
+
+export const DEFAULT_CONFIG: Config = {
+  platforms: [],
+  settings: { openMode: 'same', keepPath: true, keepQuery: true, keepHash: true },
+};
+
+/** Deep equality that ignores key order (chrome.storage returns objects with sorted keys). */
+export const sameData = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+const canonical = (v: unknown) =>
+  JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([k1], [k2]) => (k1 < k2 ? -1 : 1))) : x));
+
+/** Bumped if the export format ever changes, so old files can be migrated on import. */
+const FORMAT_VERSION = 1;
+
+export const exportConfig = (config: Config) => JSON.stringify({ app: 'EnvSwitcher', version: FORMAT_VERSION, ...config }, null, 2);
+
+/** Parses an imported file (untrusted): keeps only known fields, fresh ids, throws a readable error if invalid. */
+export function parseConfig(text: string): Config {
+  let data: any;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error("Ce fichier n'est pas un JSON valide.");
+  }
+  if (!Array.isArray(data?.platforms)) throw new Error('Format inattendu : la liste « platforms » est absente.');
+
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
+  const platforms: Platform[] = data.platforms.map((p: any) => ({
+    id: crypto.randomUUID(),
+    name: str(p?.name),
+    ...(str(p?.icon) && { icon: str(p.icon) }),
+    envs: (Array.isArray(p?.envs) ? p.envs : []).map((e: any): Environment => ({
+      id: crypto.randomUUID(),
+      name: str(e?.name),
+      url: str(e?.url),
+      color: /^#[0-9a-f]{6}$/i.test(str(e?.color)) ? e.color : '#71717a',
+    })),
+  }));
+  const errors = validatePlatforms(platforms);
+  if (errors.length) throw new Error(errors.join('\n'));
+
+  const s = data.settings ?? {};
+  const d = DEFAULT_CONFIG.settings;
+  const modes: OpenMode[] = ['same', 'new', 'ask'];
+  return {
+    platforms,
+    settings: {
+      openMode: modes.includes(s.openMode) ? s.openMode : d.openMode,
+      keepPath: bool(s.keepPath, d.keepPath),
+      keepQuery: bool(s.keepQuery, d.keepQuery),
+      keepHash: bool(s.keepHash, d.keepHash),
+    },
+  };
+}
