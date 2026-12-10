@@ -28,7 +28,7 @@ jobs:
           # "type(scope): subject" -> "- **scope**: subject" (feat/fix) or "- type(scope): subject" (others).
           feat=$(printf '%s\n' "$log" | grep -E '^feat' | sed -E 's/^feat(\(([^)]*)\))?!?: /- **\2**: /; s/\*\*\*\*: //')
           fix=$(printf '%s\n' "$log" | grep -E '^fix' | sed -E 's/^fix(\(([^)]*)\))?!?: /- **\2**: /; s/\*\*\*\*: //')
-          other=$(printf '%s\n' "$log" | grep -vE '^(feat|fix)' | sed 's/^/- /')
+          other=$(printf '%s\n' "$log" | grep -vE '^(feat|fix|chore\(release\))' | sed 's/^/- /')
           {
           [ -n "$feat" ] && printf '## Fonctionnalités\n\n%s\n\n' "$feat"
           [ -n "$fix" ] && printf '## Corrections\n\n%s\n\n' "$fix"
