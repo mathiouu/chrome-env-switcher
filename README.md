@@ -20,10 +20,11 @@ La configuration est conservée : le dossier ne change pas, donc l'ID de l'exten
 <details>
 <summary>Mise à jour manuelle</summary>
 
-Décompressez le nouveau zip **par-dessus le même dossier**, puis cliquez sur ↻ dans `chrome://extensions`. Sur macOS, l'Utilitaire d'archive crée un dossier « … 2 » au lieu d'écraser : passez plutôt par le terminal :
+Décompressez le nouveau zip **par-dessus le dossier de l'extension**, celui indiqué dans `chrome://extensions` (« Charger depuis »), puis cliquez sur ↻. Sur macOS, l'Utilitaire d'archive crée un dossier « … 2 » au lieu d'écraser : passez plutôt par le terminal, en remplaçant le chemin par le vôtre :
 
 ```sh
-curl -L https://github.com/mathiouu/chrome-env-switcher/releases/latest/download/env-switcher.zip -o /tmp/es.zip && unzip -o /tmp/es.zip -d ~/EnvSwitcher
+DIR="/chemin/indiqué/dans/chrome-extensions"
+curl -L https://github.com/mathiouu/chrome-env-switcher/releases/latest/download/env-switcher.zip -o /tmp/es.zip && unzip -o /tmp/es.zip -d "$DIR"
 ```
 </details>
 
