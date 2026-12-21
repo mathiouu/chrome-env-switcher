@@ -119,6 +119,7 @@ export default function App() {
               </label>
             ))}
           </div>
+          <Shortcut t={t} />
         </section>
 
         <section className="space-y-4">
@@ -303,5 +304,26 @@ function EmojiPicker({ t, id, value, onChange }: { t: Messages; id: string; valu
         {OS && <p className="mt-2 text-xs text-zinc-500">{t.emojiHint[OS]}</p>}
       </div>
     </>
+  );
+}
+
+/** The popup shortcut: Chrome has no API to set it, only its own page, so show it and link there. */
+function Shortcut({ t }: { t: Messages }) {
+  const [keys, setKeys] = useState<string>();
+  useEffect(() => {
+    const read = () => browser.commands.getAll().then((cs) => setKeys(cs.find((c) => c.name === '_execute_action')?.shortcut));
+    read();
+    // Back from chrome://extensions/shortcuts: show the new one.
+    addEventListener('focus', read);
+    return () => removeEventListener('focus', read);
+  }, []);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-zinc-400">{t.shortcut}</span>
+      {keys ? <kbd className="rounded border border-zinc-600 bg-zinc-800 px-1.5 py-0.5 font-mono text-xs">{keys}</kbd> : <span>{t.noShortcut}</span>}
+      <button onClick={() => browser.tabs.create({ url: 'chrome://extensions/shortcuts' })} className="text-sky-400 hover:underline">
+        {t.changeShortcut}
+      </button>
+    </div>
   );
 }
