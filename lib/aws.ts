@@ -138,3 +138,25 @@ export function switchRoleUrl(role: Role, hideAccountId: boolean): string {
   if (role.color) q.set('color', role.color);
   return `https://signin.aws.amazon.com/switchrole?${q}`;
 }
+
+const TAB_GROUP_COLORS = {
+  grey: [128, 128, 128],
+  blue: [0, 0, 255],
+  red: [255, 0, 0],
+  yellow: [255, 255, 0],
+  green: [0, 128, 0],
+  pink: [255, 192, 203],
+  purple: [128, 0, 128],
+  cyan: [0, 255, 255],
+  orange: [255, 165, 0],
+} as const;
+export type TabGroupColor = keyof typeof TAB_GROUP_COLORS;
+
+/** Closest Chrome tab group color to a role color (rrggbb); grey without one. */
+export function tabGroupColor(hex?: string): TabGroupColor {
+  const m = hex?.match(/^([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+  if (!m) return 'grey';
+  const rgb = m.slice(1).map((x) => parseInt(x, 16));
+  const dist = (c: readonly number[]) => c.reduce((d, v, i) => d + (v - rgb[i]!) ** 2, 0);
+  return (Object.keys(TAB_GROUP_COLORS) as TabGroupColor[]).reduce((best, c) => (dist(TAB_GROUP_COLORS[c]) < dist(TAB_GROUP_COLORS[best]) ? c : best));
+}

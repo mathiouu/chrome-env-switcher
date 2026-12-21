@@ -6,7 +6,8 @@
  * must be self-contained: no imports, no outer variables.
  */
 import { browser } from 'wxt/browser';
-import { consoleRegion, displayName, redirectUri, type AwsSettings, type ConsoleUser, type Role } from './aws';
+import { storage } from 'wxt/utils/storage';
+import { consoleRegion, displayName, redirectUri, tabGroupColor, type AwsSettings, type ConsoleUser, type Role } from './aws';
 
 export interface ConsoleInfo {
   user: ConsoleUser;
@@ -122,4 +123,37 @@ export async function switchRole(tabId: number, pageUrl: string, info: ConsoleIn
     else if (/\.signin\.(aws\.amazon\.com|amazonaws-us-gov\.com|amazonaws\.cn|amazonaws-eusc\.eu)$/.test(host)) host = host.replace(/^[^.]+/, region);
   }
   await run(tabId, submitForm, [`https://${host}/switchrole`, { mfaNeeded: '0', action: 'switchFromBasis', src: 'nav', csrf, ...fields }]);
+}
+
+/** Multi-session console: sign-out URL of each tab group's session, by group title. Session storage: gone with the browser. */
+const logoutsItem = storage.defineItem<Record<string, string>>('session:awsLogouts', { fallback: {} });
+
+/**
+ * Opens a multi-session console session in a new tab. With grouping on (and the optional tabGroups permission granted),
+ * the tab joins the group named after the role, created in the role's color, and closing that group signs the session out.
+ */
+export async function openSession(url: string, role: Role, signInEndpoint: string, group: boolean) {
+  const tab = await browser.tabs.create({ url });
+  if (!group || !browser.tabGroups || tab.id == null) return;
+  const title = role.name;
+  const [existing] = await browser.tabGroups.query({ title });
+  if (existing) {
+    await browser.tabs.group({ groupId: existing.id, tabIds: tab.id });
+  } else {
+    const groupId = await browser.tabs.group({ tabIds: tab.id });
+    await browser.tabGroups.update(groupId, { title, color: tabGroupColor(role.color) });
+  }
+  const sessionId = new URL(url).searchParams.get('login_hint');
+  await logoutsItem.setValue({ ...(await logoutsItem.getValue()), [title]: `https://${signInEndpoint}/sessions/${sessionId}/v1/logout` });
+}
+
+/** Background: a group of a multi-session tab closed → open its sign-out URL in a background tab, closed right after. */
+export async function signOutClosedGroup(group: { title?: string }) {
+  const logouts = await logoutsItem.getValue();
+  const url = group.title ? logouts[group.title] : undefined;
+  if (!url) return;
+  delete logouts[group.title!];
+  await logoutsItem.setValue(logouts);
+  const tab = await browser.tabs.create({ url, active: false });
+  setTimeout(() => tab.id != null && browser.tabs.remove(tab.id), 1000);
 }

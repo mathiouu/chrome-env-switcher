@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
 import { allRoles, isAwsConsole, parseAwsConfig, switchRoleUrl, targetRoles, type Role } from '@/lib/aws';
-import { loadConsole, switchRole, type ConsoleInfo } from '@/lib/aws-page';
+import { loadConsole, openSession, switchRole, type ConsoleInfo } from '@/lib/aws-page';
 import { matchesQuery, matchesText, matchingEnvs, sortByName } from '@/lib/config';
 import { messages, updateErrorText } from '@/lib/i18n';
 import { addRecent, getRecent, useAws, useConfig } from '@/lib/storage';
@@ -117,7 +117,8 @@ export default function App() {
       try {
         const session = await switchRole(tab.id, tab.url!, consoleInfo, role, aws!.settings);
         if (session === null) return setAwsError(t.awsNotAllowed);
-        if (session) await browser.tabs.create({ url: session }); // multi-session console: the role opens in a new tab
+        // Multi-session console: the role opens in a new tab, grouped if asked.
+        if (session) await openSession(session, role, consoleInfo.signInEndpoint, aws!.settings.autoTabGrouping);
         window.close();
       } catch (err) {
         setAwsError(`${t.awsFailed} ${(err as Error).message}`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allRoles, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
+import { allRoles, tabGroupColor, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
 
 // Examples from the AWS Extend Switch Roles README.
 const set = parseAwsConfig(`
@@ -103,4 +103,13 @@ it('builds display names and the switch-role page url', () => {
   expect(displayName(role, false)).toHaveLength(64);
   expect(displayName({ ...role, name: 'prod' }, true)).toBe('prod');
   expect(switchRoleUrl({ ...role, name: 'prod' }, true)).toBe('https://signin.aws.amazon.com/switchrole?account=123456789012&roleName=Admin&displayName=prod&color=ff0000');
+});
+
+it('maps role colors to the closest tab group color', () => {
+  expect(tabGroupColor('ff0000')).toBe('red');
+  expect(tabGroupColor('f59e0b')).toBe('orange');
+  expect(tabGroupColor('00aa00')).toBe('green');
+  expect(tabGroupColor('22c55e')).toBe('grey'); // tie with green: the first one wins, as in the original
+  expect(tabGroupColor(undefined)).toBe('grey');
+  expect(tabGroupColor('nope')).toBe('grey');
 });

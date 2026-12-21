@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { browser } from 'wxt/browser';
 import { allRoles, parseAwsConfig, type AwsSettings } from '@/lib/aws';
 import type { Messages } from '@/lib/i18n';
 import { useAws } from '@/lib/storage';
@@ -26,7 +27,13 @@ export function AwsSection({ t }: { t: Messages }) {
     ['hideAccountId', t.awsHideAccountId],
     ['showOnlyMatchingRoles', t.awsOnlyMatching],
     ['signinEndpointInHere', t.awsRegionalSignin],
+    ['autoTabGrouping', t.awsTabGrouping],
   ];
+  // Tab grouping needs the optional tabGroups permission, asked on this click.
+  const check = async (k: keyof AwsSettings, on: boolean) => {
+    if (k === 'autoTabGrouping' && on && !(await browser.permissions.request({ permissions: ['tabGroups'] }))) return;
+    setSetting(k, on);
+  };
 
   return (
     <section className="space-y-4 rounded-xl bg-zinc-900/60 p-5">
@@ -55,7 +62,7 @@ export function AwsSection({ t }: { t: Messages }) {
       <div className="flex flex-col gap-2 text-sm">
         {checks.map(([k, label]) => (
           <label key={k} className="flex items-center gap-2">
-            <input type="checkbox" checked={aws.settings[k] as boolean} onChange={(e) => setSetting(k, e.target.checked)} />
+            <input type="checkbox" checked={aws.settings[k] as boolean} onChange={(e) => check(k, e.target.checked)} />
             {label}
           </label>
         ))}
