@@ -25,12 +25,12 @@ const words = (query: string) => norm(query).split(/\s+/).filter(Boolean);
  * Envs of the platform matching every word of the query, each found in the platform name, the env name or the env URL
  * (case and accent insensitive): "air prod" → Airflow's PROD. Empty query: every env.
  */
-export function matchingEnvs(p: Platform, query: string): Environment[] {
-  const ws = words(query);
-  return p.envs.filter((e) => {
-    const text = norm(`${p.name} ${e.name} ${e.url}`);
-    return ws.every((w) => text.includes(w));
-  });
+export const matchingEnvs = (p: Platform, query: string): Environment[] => p.envs.filter((e) => matchesText(`${p.name} ${e.name} ${e.url}`, query));
+
+/** True if every word of the query is in the text (case and accent insensitive). */
+export function matchesText(text: string, query: string): boolean {
+  const t = norm(text);
+  return words(query).every((w) => t.includes(w));
 }
 
 /** True if the query matches one of the platform's envs (see matchingEnvs) or its name alone. */

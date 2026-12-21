@@ -2,15 +2,20 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
-import { matchesQuery, matchingEnvs, sortByName } from '@/lib/config';
+import { allRoles, isAwsConsole, parseAwsConfig, switchRoleUrl, targetRoles, type Role } from '@/lib/aws';
+import { loadConsole, switchRole, type ConsoleInfo } from '@/lib/aws-page';
+import { matchesQuery, matchesText, matchingEnvs, sortByName } from '@/lib/config';
 import { messages, updateErrorText } from '@/lib/i18n';
-import { addRecent, getRecent, useConfig } from '@/lib/storage';
+import { addRecent, getRecent, useAws, useConfig } from '@/lib/storage';
 import type { Environment, Platform } from '@/lib/types';
 import { buildTargetUrl, detect } from '@/lib/url';
 import { canWrite, checkUpdate, getFolder, installUpdate, README_URL } from '@/lib/update';
 
 export default function App() {
   const [config] = useConfig();
+  const [aws] = useAws();
+  const [consoleInfo, setConsoleInfo] = useState<ConsoleInfo | null>(null);
+  const [awsError, setAwsError] = useState<string | null>(null);
   const [tab, setTab] = useState<{ id?: number; url?: string }>({});
   const [pending, setPending] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -23,7 +28,10 @@ export default function App() {
   useEffect(() => {
     checkUpdate().then(setUpdate);
     getRecent().then(setRecentIds);
-    browser.tabs.query({ active: true, currentWindow: true }).then(([t]) => setTab({ id: t?.id, url: t?.url }));
+    browser.tabs.query({ active: true, currentWindow: true }).then(([t]) => {
+      setTab({ id: t?.id, url: t?.url });
+      if (t?.id != null && t.url && isAwsConsole(t.url)) loadConsole(t.id).then(setConsoleInfo);
+    });
   }, []);
   // Braces: recent Chrome returns a promise from scrollIntoView, which React would take for a cleanup function.
   useEffect(() => {
@@ -42,9 +50,22 @@ export default function App() {
   const rest = sortByName(others.filter((p) => !recent.includes(p) && matchesQuery(p, query)));
   // While searching, only the matching env chips: "air prod" leaves Airflow's PROD alone.
   const envsOf = (p: Platform) => (searching ? matchingEnvs(p, query) : p.envs);
-  // Every chip of the list in display order, for ↑↓ and Enter.
-  const items = [...recent, ...rest].flatMap((p) => envsOf(p).map((env) => ({ p, env })));
+
+  let roles: Role[] = [];
+  try {
+    const set = aws?.ini ? parseAwsConfig(aws.ini) : null;
+    // On a console page: the roles reachable from the logged-in account. Elsewhere: all of them.
+    if (set) roles = consoleInfo ? targetRoles(set, consoleInfo.user, aws!.settings.showOnlyMatchingRoles) : allRoles(set);
+  } catch {} // invalid config: the options page says so
+  // Listed on a console page, like the original popup; elsewhere only found by search.
+  const shownRoles = consoleInfo || searching ? roles.filter((r) => matchesText(`aws ${r.name} ${r.aws_account_id} ${r.role_name}`, query)) : [];
+
+  // Every role and env chip in display order, for ↑↓ and Enter.
+  type Item = { role: Role } | { p: Platform; env: Environment };
+  const items: Item[] = [...shownRoles.map((role) => ({ role })), ...[...recent, ...rest].flatMap((p) => envsOf(p).map((env) => ({ p, env })))];
   const selected = items[sel];
+  const selectedRole = selected && 'role' in selected ? selected.role : null;
+  const selectedEnv = selected && 'env' in selected ? selected.env : null;
 
   function onSearchKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -52,7 +73,10 @@ export default function App() {
       const d = e.key === 'ArrowDown' ? 1 : -1;
       const n = items.length;
       if (n) setSel((i) => (i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n));
-    } else if (e.key === 'Enter' && selected) select(selected.p, selected.env, e);
+    } else if (e.key === 'Enter' && selected) {
+      if ('role' in selected) selectRole(selected.role, e);
+      else select(selected.p, selected.env, e);
+    }
   }
 
   async function runUpdate() {
@@ -86,6 +110,50 @@ export default function App() {
     else open(url, mode);
   }
 
+  async function selectRole(role: Role, e: { ctrlKey: boolean; metaKey: boolean }) {
+    const newTab = e.ctrlKey || e.metaKey;
+    if (consoleInfo && tab.id != null && !newTab) {
+      setAwsError(null);
+      try {
+        const session = await switchRole(tab.id, tab.url!, consoleInfo, role, aws!.settings);
+        if (session === null) return setAwsError(t.awsNotAllowed);
+        if (session) await browser.tabs.create({ url: session }); // multi-session console: the role opens in a new tab
+        window.close();
+      } catch (err) {
+        setAwsError(`${t.awsFailed} ${(err as Error).message}`);
+      }
+      return;
+    }
+    // Not on a console page (or Ctrl/Cmd): AWS's switch-role page, pre-filled.
+    const url = switchRoleUrl(role, aws!.settings.hideAccountId);
+    const mode = newTab ? 'new' : config!.settings.openMode;
+    if (mode === 'ask') setPending(url);
+    else open(url, mode);
+  }
+
+  const who = consoleInfo
+    ? consoleInfo.user.roleDisplayNameUser
+      ? `${consoleInfo.user.roleDisplayNameUser} @ ${consoleInfo.user.roleDisplayNameAccount}`
+      : `${consoleInfo.user.loginDisplayNameUser} @ ${consoleInfo.user.loginDisplayNameAccount}`
+    : null;
+  const roleRow = (role: Role, i: number) => (
+    <li key={`${i}-${role.name}`}>
+      <button
+        onClick={(e) => selectRole(role, e)}
+        title={`${role.role_name}@${role.aws_account_id}`}
+        data-selected={role === selectedRole || undefined}
+        className={`flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-zinc-900 ${role === selectedRole ? 'ring-2 ring-sky-400' : ''}`}
+      >
+        <span
+          className="size-3 shrink-0 rounded-sm bg-cover"
+          style={{ background: role.color || !role.image ? `#${role.color || 'aaaaaa'}` : undefined, backgroundImage: role.image ? `url("${role.image.replace(/"/g, '')}")` : undefined }}
+        />
+        <span className="min-w-0 flex-1 truncate font-semibold text-zinc-100">{role.name}</span>
+        {!aws!.settings.hideAccountId && <span className="font-mono text-xs text-zinc-500">{role.aws_account_id}</span>}
+      </button>
+    </li>
+  );
+
   // One line per platform: the name stands out on the left, small env chips on the right.
   const row = (p: Platform) => (
     <li key={p.id} className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-zinc-900">
@@ -97,7 +165,7 @@ export default function App() {
             small
             env={env}
             active={env.id === current?.env.id}
-            selected={env.id === selected?.env.id}
+            selected={env.id === selectedEnv?.id}
             onClick={(e) => select(p, env, e)}
           />
         ))}
@@ -160,7 +228,7 @@ export default function App() {
         </section>
       )}
 
-      {config.platforms.length === 0 ? (
+      {config.platforms.length === 0 && roles.length === 0 ? (
         <p className="py-6 text-center text-zinc-400">
           {t.noPlatformConfigured}
           <br />
@@ -168,7 +236,7 @@ export default function App() {
             {t.addPlatform}
           </button>
         </p>
-      ) : others.length > 0 && (
+      ) : (others.length > 0 || roles.length > 0) && (
         <section>
           <input
             type="search"
@@ -183,9 +251,19 @@ export default function App() {
             className="mb-2 w-full rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 outline-none focus:border-sky-500"
           />
           <div className="max-h-[26rem] space-y-3 overflow-y-auto">
+            {shownRoles.length > 0 && (
+              <div>
+                <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  {t.awsTitle}
+                  {who && <span className="ml-1 normal-case tracking-normal text-zinc-400">· {t.awsLoggedAs(who)}</span>}
+                </h2>
+                {awsError && <p className="mb-1 text-xs text-red-300">{awsError}</p>}
+                <ul>{shownRoles.map(roleRow)}</ul>
+              </div>
+            )}
             {recent.length > 0 && <PlatformList title={t.recent} platforms={recent} row={row} />}
             {rest.length > 0 && <PlatformList title={recent.length || current ? t.otherPlatforms : t.allPlatforms} platforms={rest} row={row} />}
-            {searching && rest.length === 0 && <p className="py-4 text-center text-zinc-400">{t.noMatch(query)}</p>}
+            {searching && items.length === 0 && <p className="py-4 text-center text-zinc-400">{t.noMatch(query)}</p>}
           </div>
         </section>
       )}

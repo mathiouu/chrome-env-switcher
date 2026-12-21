@@ -55,6 +55,9 @@ const fr = {
   noShortcut: 'aucun',
   changeShortcut: 'Modifier',
   awsTitle: 'Rôles AWS',
+  awsLoggedAs: (who: string) => `connecté : ${who}`,
+  awsNotAllowed: "Échec : cette session n'a pas le droit de passer sur ce rôle.",
+  awsFailed: 'Échec du changement de rôle :',
   awsRoles: (n: number) => (n > 1 ? `${n} rôles` : `${n} rôle`),
   awsHelp:
     "Configuration au format ~/.aws/config : celle d'AWS Extend Switch Roles fonctionne telle quelle. Sur la console AWS, le popup liste les rôles accessibles depuis le compte connecté et change de rôle en un clic ; ailleurs, la recherche les trouve aussi.",
@@ -142,6 +145,9 @@ const en: Messages = {
   noShortcut: 'none',
   changeShortcut: 'Change',
   awsTitle: 'AWS roles',
+  awsLoggedAs: (who) => `signed in: ${who}`,
+  awsNotAllowed: "Switch failed: this session isn't allowed to switch to this role.",
+  awsFailed: 'Role switch failed:',
   awsRoles: (n) => (n === 1 ? '1 role' : `${n} roles`),
   awsHelp:
     "Configuration in ~/.aws/config format: AWS Extend Switch Roles' one works as is. On the AWS console, the popup lists the roles reachable from the logged-in account and switches in one click; elsewhere, search finds them too.",
