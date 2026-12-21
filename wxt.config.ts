@@ -10,6 +10,8 @@ export default defineConfig({
     description: 'Switch between the DEV / STAGING / PROD environments of your platforms.',
     // activeTab is enough to read the current tab's URL when the popup opens: no host_permissions.
     permissions: ['storage', 'activeTab'],
+    // One-click update: download the release zip (github.com redirects to release-assets.githubusercontent.com).
+    host_permissions: ['https://github.com/*', 'https://*.githubusercontent.com/*'],
   },
   vite: () => ({ plugins: [tailwindcss()] }),
 });

@@ -1,8 +1,10 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { browser } from 'wxt/browser';
 import { exportConfig, parseConfig, sameData } from '@/lib/config';
-import { messages, type Messages } from '@/lib/i18n';
+import { messages, updateErrorText, type Messages } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Language, OpenMode, Platform, Settings } from '@/lib/types';
+import { checkUpdate, getFolder, installUpdate, isDevBuild, pickFolder } from '@/lib/update';
 import { parseBaseUrl, validatePlatforms } from '@/lib/url';
 
 const PALETTE = ['#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#14b8a6'];
@@ -98,6 +100,8 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {!isDevBuild() && <UpdateSection t={t} />}
 
         <section className="space-y-4 rounded-xl bg-zinc-900/60 p-5">
           <h2 className="text-lg font-semibold">{t.envSwitching}</h2>
@@ -202,6 +206,59 @@ export default function App() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Chooses the extension folder once, then installs releases in one click (the popup sends users here the first time). */
+function UpdateSection({ t }: { t: Messages }) {
+  const [update, setUpdate] = useState<string | null>(null);
+  const [folder, setFolder] = useState<FileSystemDirectoryHandle | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    checkUpdate().then(setUpdate);
+    getFolder().then(setFolder);
+  }, []);
+
+  // Both run from a click: the folder picker and the write-access prompt require one.
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setError(updateErrorText(t, e)); // AbortError: picker cancelled
+    }
+    setBusy(false);
+  }
+  const choose = () => run(async () => setFolder(await pickFolder()));
+  const install = () => run(async () => installUpdate(folder ?? (await pickFolder()))); // reloads on success
+
+  return (
+    <section className={`space-y-3 rounded-xl p-5 ${update ? 'border border-orange-500/50 bg-orange-500/10' : 'bg-zinc-900/60'}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold">{t.updateSection}</h2>
+        <span className="text-sm text-zinc-400">{t.installedVersion(browser.runtime.getManifest().version)}</span>
+        <span className={`text-sm font-medium ${update ? 'text-orange-300' : 'text-green-400'}`}>
+          {update ? t.versionAvailable(update) : `✓ ${t.upToDate}`}
+        </span>
+        {update && (
+          <button onClick={install} disabled={busy} className="ml-auto rounded-md bg-orange-600 px-4 py-2 text-sm font-medium hover:bg-orange-500 disabled:opacity-60">
+            {busy ? t.updating : t.updateTo(update)}
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-zinc-400">{t.extensionFolder}</span>
+        <span className="font-mono">{folder?.name ?? t.noFolder}</span>
+        <button onClick={choose} disabled={busy} className="rounded-md bg-zinc-800 px-3 py-1 hover:bg-zinc-700 disabled:opacity-60">
+          {folder ? t.changeFolder : t.chooseFolder}
+        </button>
+      </div>
+      <p className="text-xs text-zinc-500">{t.folderHelp}</p>
+      {error && <p className="text-sm text-red-300">{error}</p>}
+    </section>
   );
 }
 

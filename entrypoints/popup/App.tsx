@@ -2,11 +2,11 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
-import { messages } from '@/lib/i18n';
+import { messages, updateErrorText } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Platform } from '@/lib/types';
 import { buildTargetUrl, detect } from '@/lib/url';
-import { checkUpdate, DOWNLOAD_URL, README_URL } from '@/lib/update';
+import { canWrite, checkUpdate, getFolder, installUpdate, README_URL } from '@/lib/update';
 
 const VISIBLE = 5;
 const byName = (a: Platform, b: Platform) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
@@ -17,7 +17,8 @@ export default function App() {
   const [pending, setPending] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [update, setUpdate] = useState<string | null>(null);
-  const [showUpdate, setShowUpdate] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   useEffect(() => {
     checkUpdate().then(setUpdate);
@@ -31,6 +32,20 @@ export default function App() {
   // The current platform is already shown above: don't repeat it in the list.
   const sorted = config.platforms.filter((p) => p.id !== current?.platform.id).sort(byName);
   const shown = expanded ? sorted : sorted.slice(0, VISIBLE);
+
+  async function runUpdate() {
+    const dir = await getFolder();
+    // First time, or write access expired: picking/granting needs a click in a tab, done in the options page.
+    if (!dir || !(await canWrite(dir))) return browser.runtime.openOptionsPage();
+    setUpdating(true);
+    setUpdateError(null);
+    try {
+      await installUpdate(dir); // reloads the extension, which closes the popup
+    } catch (e) {
+      setUpdateError(updateErrorText(t, e));
+      setUpdating(false);
+    }
+  }
 
   async function open(url: string, mode: 'same' | 'new') {
     if (mode === 'same' && tab.id != null) await browser.tabs.update(tab.id, { url });
@@ -55,39 +70,33 @@ export default function App() {
           <img src={logo} alt="" className="size-5" />
           {browser.runtime.getManifest().name}
         </h1>
-        <div className="flex items-center gap-1">
-          {update && (
-            <button
-              onClick={() => setShowUpdate(!showUpdate)}
-              title={t.newVersionTitle}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-orange-400 hover:bg-zinc-800"
-            >
-              <span className="size-2 rounded-full bg-orange-500" />v{update}
-            </button>
-          )}
-          <button
-            onClick={() => browser.runtime.openOptionsPage()}
-            className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-          >
-              {t.settings}
-          </button>
-        </div>
+        <button
+          onClick={() => browser.runtime.openOptionsPage()}
+          className="rounded px-2 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          {t.settings}
+        </button>
       </header>
 
-      {update && showUpdate && (
-        <section className="mb-3 rounded-lg border border-orange-500/40 bg-zinc-900 p-3 text-xs">
-          <p className="mb-2 text-zinc-300">
-            {t.newVersion} <span className="font-semibold text-orange-400">v{update}</span> {t.available}
-            ({t.current} v{browser.runtime.getManifest().version}).
-          </p>
-          <ol className="mb-2 list-decimal space-y-0.5 pl-4 text-zinc-400">
-            {t.updateSteps.map((s) => <li key={s}>{s}</li>)}
-          </ol>
-          <div className="flex gap-2">
-            <button onClick={() => browser.tabs.create({ url: DOWNLOAD_URL })} className="flex-1 rounded-md bg-orange-600 py-1.5 font-medium hover:bg-orange-500">{t.download}</button>
-            <button onClick={() => browser.runtime.reload()} className="flex-1 rounded-md bg-zinc-700 py-1.5 font-medium hover:bg-zinc-600">{t.reload}</button>
+      {update && (
+        <section className="mb-3 rounded-lg border border-orange-500/50 bg-orange-500/10 px-3 py-2 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-orange-500 font-bold text-white">↓</span>
+            <span className="flex-1">
+              <span className="block font-semibold text-orange-300">{t.updateAvailable}</span>
+              <span className="text-zinc-400">
+                v{browser.runtime.getManifest().version} → <span className="font-semibold text-zinc-100">v{update}</span>
+              </span>
+            </span>
+            <button onClick={runUpdate} disabled={updating} className="rounded-md bg-orange-600 px-3 py-1.5 font-medium hover:bg-orange-500 disabled:opacity-60">
+              {updating ? t.updating : t.update}
+            </button>
           </div>
-          <a href={README_URL} target="_blank" className="mt-2 block text-center text-sky-400 hover:underline">{t.howTo}</a>
+          {updateError && (
+            <p className="mt-2 text-red-300">
+              {updateError} <a href={README_URL} target="_blank" className="text-sky-400 hover:underline">{t.howTo}</a>
+            </p>
+          )}
         </section>
       )}
 

@@ -1,4 +1,5 @@
 import type { Language } from './types';
+import type { UpdateError } from './update';
 
 const fr = {
   lang: 'fr',
@@ -14,14 +15,27 @@ const fr = {
   sameTab: 'Même onglet',
   newTab: 'Nouvel onglet',
   cancel: 'Annuler',
-  newVersionTitle: 'Nouvelle version disponible',
-  newVersion: 'Nouvelle version',
-  available: 'disponible',
-  current: 'actuelle',
-  updateSteps: ['Téléchargez le zip.', "Décompressez-le par-dessus le dossier de l'extension.", "Rechargez l'extension."],
-  download: 'Télécharger',
-  reload: 'Recharger',
-  howTo: 'Comment faire ?',
+  updateAvailable: 'Mise à jour disponible',
+  update: 'Mettre à jour',
+  updating: 'Mise à jour…',
+  updateSection: 'Mise à jour',
+  installedVersion: (v: string) => `Version installée : v${v}`,
+  upToDate: 'À jour',
+  versionAvailable: (v: string) => `v${v} disponible`,
+  updateTo: (v: string) => `Mettre à jour vers v${v}`,
+  extensionFolder: "Dossier de l'extension :",
+  noFolder: 'aucun',
+  chooseFolder: 'Choisir le dossier',
+  changeFolder: 'Changer',
+  folderHelp:
+    "Le dossier choisi dans « Charger l'extension non empaquetée ». À choisir une seule fois : les mises à jour s'installent ensuite en un clic depuis le popup.",
+  updateErrors: {
+    wrongFolder: "Ce dossier ne contient pas cette extension. Choisissez celui indiqué dans chrome://extensions (« Charger depuis »).",
+    permission: 'Accès au dossier refusé.',
+    download: 'Téléchargement de la mise à jour impossible.',
+  } satisfies Record<UpdateError, string>,
+  updateFailed: 'Échec de la mise à jour :',
+  howTo: 'Mise à jour manuelle',
   // Options
   settingsTitle: 'Paramètres',
   language: 'Langue',
@@ -80,14 +94,26 @@ const en: Messages = {
   sameTab: 'Same tab',
   newTab: 'New tab',
   cancel: 'Cancel',
-  newVersionTitle: 'New version available',
-  newVersion: 'New version',
-  available: 'available',
-  current: 'current',
-  updateSteps: ['Download the zip.', "Unzip it over the extension's folder.", 'Reload the extension.'],
-  download: 'Download',
-  reload: 'Reload',
-  howTo: 'How to?',
+  updateAvailable: 'Update available',
+  update: 'Update',
+  updating: 'Updating…',
+  updateSection: 'Updates',
+  installedVersion: (v) => `Installed version: v${v}`,
+  upToDate: 'Up to date',
+  versionAvailable: (v) => `v${v} available`,
+  updateTo: (v) => `Update to v${v}`,
+  extensionFolder: 'Extension folder:',
+  noFolder: 'none',
+  chooseFolder: 'Choose folder',
+  changeFolder: 'Change',
+  folderHelp: 'The folder picked in “Load unpacked”. Choose it once: updates then install in one click from the popup.',
+  updateErrors: {
+    wrongFolder: 'This folder does not hold this extension. Pick the one shown in chrome://extensions (“Loaded from”).',
+    permission: 'Folder access denied.',
+    download: 'Could not download the update.',
+  },
+  updateFailed: 'Update failed:',
+  howTo: 'Manual update',
   settingsTitle: 'Settings',
   language: 'Language',
   import: 'Import',
@@ -127,6 +153,12 @@ const en: Messages = {
   invalidJson: 'This file is not valid JSON.',
   missingPlatforms: 'Unexpected format: the “platforms” list is missing.',
 };
+
+/** Translated message for an error thrown by the update flow. */
+export function updateErrorText(t: Messages, e: unknown): string {
+  const msg = (e as Error).message;
+  return t.updateErrors[msg as UpdateError] ?? `${t.updateFailed} ${msg}`;
+}
 
 /** Messages for the chosen language; 'auto' (or unset) follows the browser UI language. */
 export function messages(language: Language = 'auto'): Messages {
