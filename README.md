@@ -12,6 +12,16 @@ Extension Chrome pour basculer entre les environnements (DEV / STAGING / PROD…
 
 `Alt+Shift+E` (⌥⇧E sur Mac) ouvre le popup, modifiable dans `chrome://extensions/shortcuts`. Tapez une partie du nom de la plateforme et de l'environnement (ex. « air prod »), puis **Entrée** ; **↑↓** pour choisir un autre résultat, **⌘/Ctrl+Entrée** pour un nouvel onglet.
 
+## Rôles AWS
+
+EnvSwitcher reprend [AWS Extend Switch Roles](https://github.com/tilfinltd/aws-extend-switch-roles) : collez votre configuration dans **Paramètres → Rôles AWS**, au format `~/.aws/config` ([documentation du format](https://github.com/tilfinltd/aws-extend-switch-roles#configuration)). Celle d'AWS Extend Switch Roles fonctionne telle quelle.
+
+- **Sur la console AWS**, le popup liste les rôles accessibles depuis le compte connecté ; un clic (ou Entrée) change de rôle dans l'onglet. En console multi-sessions, le rôle s'ouvre dans un nouvel onglet, regroupé par rôle si l'option est cochée.
+- **Ailleurs**, la recherche trouve aussi les rôles (ex. « aws prod ») et ouvre la page AWS « Switch Role » pré-remplie.
+- Une autre extension peut envoyer la configuration ([API externe](https://github.com/tilfinltd/aws-extend-switch-roles/wiki/External-API#config-sender-extension)) si son identifiant est autorisé dans les paramètres.
+
+Non repris : le Config Hub (aesr.dev), la synchronisation entre navigateurs et le retour automatique au dernier rôle. Le code de changement de rôle est adapté d'AWS Extend Switch Roles, © Toshimitsu Takahashi (Tilfin Ltd.), licence MIT.
+
 ## Mise à jour
 
 Quand une nouvelle version sort, un bandeau orange « Mise à jour disponible » apparaît dans le popup.

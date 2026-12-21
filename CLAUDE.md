@@ -20,11 +20,12 @@ Requires Node ≥ 22 (WXT 0.21): `nvm use` (`.nvmrc` = 24). Package manager: pnp
   - `buildTargetUrl()` swaps only the source env's base URL for the target's, carrying path/query/hash per settings. No source → the target's configured URL.
   - `validatePlatforms()` enforces http(s) only, non-empty names, and unique base (origin + path) across all envs.
 - `lib/config.ts` — `DEFAULT_CONFIG` and JSON import/export. `parseConfig()` treats the file as untrusted: whitelists fields, regenerates ids, runs `validatePlatforms()`. Bump `FORMAT_VERSION` and migrate there if `Config` changes shape.
-- `lib/storage.ts` — single `local:config` item (`Config` in `lib/types.ts`) via WXT storage; `useConfig()` hook watches it so popup and options stay in sync.
+- `lib/storage.ts` — WXT storage items: `local:config` (`Config` in `lib/types.ts`), `local:aws` (AWS roles), `local:recent` (popup's recent platforms, not exported); `useConfig()` / `useAws()` watch them so popup and options stay in sync.
 - `entrypoints/popup` — current platform/env (detected) + dashboard of all platforms; open mode same/new/ask (Ctrl/Cmd-click forces new tab).
 - `entrypoints/options` — settings save immediately; platforms are edited in a local draft and saved explicitly once valid.
+- `lib/aws.ts` / `lib/aws-page.ts` — AWS role switching ported from AWS Extend Switch Roles (MIT, credited in file headers and README). Config is its INI format, parsed by its `aesr-config` package, stored apart from `Config` (`local:aws`). `aws.ts` is pure and tested (which roles to offer for the logged-in account, redirect, display name); `aws-page.ts` injects self-contained functions into the current tab (world MAIN) to read the console session and submit the switch. `entrypoints/background.ts` only signs out multi-session tab groups on close and serves the external config API.
 
-Permissions are deliberately only `storage` + `activeTab` (activeTab exposes the current tab URL when the popup opens), plus `host_permissions` on github.com / *.githubusercontent.com solely to download the release zip for the one-click update. Don't add `tabs` or other hosts without a real need.
+Permissions are deliberately only `storage` + `activeTab` (activeTab exposes the current tab URL when the popup opens) + `scripting` (AWS switching, injected into the current tab only while the popup is open: no permanent access to AWS pages), optional `tabGroups` (asked when enabling AWS tab grouping), plus `host_permissions` on github.com / *.githubusercontent.com solely to download the release zip for the one-click update. Don't add `tabs` or other hosts without a real need.
 
 ## Updates
 
