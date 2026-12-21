@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { browser } from 'wxt/browser';
-import { exportConfig, parseConfig, sameData } from '@/lib/config';
+import { exportConfig, parseConfig, sameData, sortByName } from '@/lib/config';
 import { messages, updateErrorText, type Messages } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Language, OpenMode, Platform, Settings } from '@/lib/types';
@@ -23,7 +23,7 @@ export default function App() {
   const [open, setOpen] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (config && !draft) setDraft(config.platforms);
+    if (config && !draft) setDraft(sortByName(config.platforms));
   }, [config, draft]);
 
   if (!config || !draft) return null;
@@ -32,7 +32,8 @@ export default function App() {
   document.documentElement.lang = t.lang;
   document.title = `EnvSwitcher – ${t.settingsTitle}`;
   const errors = validatePlatforms(draft, t);
-  const dirty = !sameData(draft, config.platforms);
+  // Sorted once on load/cancel/import/save, not while typing, so a platform doesn't jump away mid-rename.
+  const dirty = !sameData(draft, sortByName(config.platforms));
   const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => save({ ...config, settings: { ...config.settings, [k]: v } });
   const setPlatform = (id: string, patch: Partial<Platform>) => setDraft(draft.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   const setEnv = (p: Platform, id: string, patch: Partial<Environment>) =>
@@ -63,7 +64,7 @@ export default function App() {
       const imported = parseConfig(await file.text(), t);
       if (!confirm(t.importConfirm(imported.platforms.length, config!.platforms.length))) return;
       await save(imported);
-      setDraft(imported.platforms);
+      setDraft(sortByName(imported.platforms));
     } catch (err) {
       alert(`${t.importFailed}\n${(err as Error).message}`);
     }
@@ -196,10 +197,10 @@ export default function App() {
           )}
 
           <div className="sticky bottom-0 flex justify-end gap-2 bg-zinc-950/90 py-3 backdrop-blur">
-            <button disabled={!dirty} onClick={() => setDraft(config.platforms)} className="rounded-md px-4 py-2 text-sm text-zinc-400 hover:text-zinc-100 disabled:opacity-40">
+            <button disabled={!dirty} onClick={() => setDraft(sortByName(config.platforms))} className="rounded-md px-4 py-2 text-sm text-zinc-400 hover:text-zinc-100 disabled:opacity-40">
               {t.cancel}
             </button>
-            <button disabled={!dirty || errors.length > 0} onClick={() => save({ ...config, platforms: draft })} className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40">
+            <button disabled={!dirty || errors.length > 0} onClick={() => { const platforms = sortByName(draft); save({ ...config, platforms }); setDraft(platforms); }} className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40">
               {t.save}
             </button>
           </div>

@@ -12,6 +12,10 @@ export const sameData = (a: unknown, b: unknown) => canonical(a) === canonical(b
 const canonical = (v: unknown) =>
   JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([k1], [k2]) => (k1 < k2 ? -1 : 1))) : x));
 
+/** Platforms sorted by name (case and accent insensitive), as a new array. */
+export const sortByName = (platforms: Platform[]) =>
+  [...platforms].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
 /** Bumped if the export format ever changes, so old files can be migrated on import. */
 const FORMAT_VERSION = 1;
 

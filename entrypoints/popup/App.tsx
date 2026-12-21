@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
+import { sortByName } from '@/lib/config';
 import { messages, updateErrorText } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Platform } from '@/lib/types';
@@ -9,7 +10,6 @@ import { buildTargetUrl, detect } from '@/lib/url';
 import { canWrite, checkUpdate, getFolder, installUpdate, README_URL } from '@/lib/update';
 
 const VISIBLE = 5;
-const byName = (a: Platform, b: Platform) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 export default function App() {
   const [config] = useConfig();
@@ -30,7 +30,7 @@ export default function App() {
   document.documentElement.lang = t.lang;
   const current = tab.url ? detect(config.platforms, tab.url) : null;
   // The current platform is already shown above: don't repeat it in the list.
-  const sorted = config.platforms.filter((p) => p.id !== current?.platform.id).sort(byName);
+  const sorted = sortByName(config.platforms.filter((p) => p.id !== current?.platform.id));
   const shown = expanded ? sorted : sorted.slice(0, VISIBLE);
 
   async function runUpdate() {
