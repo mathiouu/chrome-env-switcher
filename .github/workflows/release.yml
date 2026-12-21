@@ -36,6 +36,6 @@ jobs:
           [ -n "$prev" ] && echo "**Comparer :** https://github.com/$GITHUB_REPOSITORY/compare/$prev...$tag"
           true
           } > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" env-switcher.zip --notes-file notes.md
+      - run: gh release create "$GITHUB_REF_NAME" env-switcher.zip --title "$GITHUB_REF_NAME" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
