@@ -66,6 +66,15 @@ export function AwsSection({ t }: { t: Messages }) {
             {label}
           </label>
         ))}
+        <label className="flex flex-col gap-1">
+          {t.awsSenders}
+          <input
+            value={aws.settings.configSenderIds}
+            onChange={(e) => setSetting('configSenderIds', e.target.value)}
+            spellCheck={false}
+            className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 font-mono text-xs outline-none focus:border-sky-500"
+          />
+        </label>
       </div>
     </section>
   );

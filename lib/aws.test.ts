@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allRoles, tabGroupColor, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
+import { acceptExternalConfig, allRoles, DEFAULT_AWS, tabGroupColor, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
 
 // Examples from the AWS Extend Switch Roles README.
 const set = parseAwsConfig(`
@@ -112,4 +112,18 @@ it('maps role colors to the closest tab group color', () => {
   expect(tabGroupColor('22c55e')).toBe('grey'); // tie with green: the first one wins, as in the original
   expect(tabGroupColor(undefined)).toBe('grey');
   expect(tabGroupColor('nope')).toBe('grey');
+});
+
+describe('acceptExternalConfig', () => {
+  const aws = { ...DEFAULT_AWS, settings: { ...DEFAULT_AWS.settings, configSenderIds: 'abc, def' } };
+  const msg = { action: 'updateConfig', dataType: 'ini', data: '[p]\naws_account_id = 1\nrole_name = r' };
+  it('saves a valid config from an allowed sender', () => {
+    expect(acceptExternalConfig(msg, 'def', aws).ini).toBe(msg.data);
+  });
+  it('refuses unknown senders, other messages and invalid configs', () => {
+    expect(() => acceptExternalConfig(msg, 'xyz', aws)).toThrow('Invalid sender ID');
+    expect(() => acceptExternalConfig(msg, 'abc', DEFAULT_AWS)).toThrow('Invalid sender ID');
+    expect(() => acceptExternalConfig({ ...msg, action: 'other' }, 'abc', aws)).toThrow('Invalid action');
+    expect(() => acceptExternalConfig({ ...msg, data: '[p]\nrole_name = r' }, 'abc', aws)).toThrow(/account ID/);
+  });
 });

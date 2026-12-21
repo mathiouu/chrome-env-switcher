@@ -160,3 +160,18 @@ export function tabGroupColor(hex?: string): TabGroupColor {
   const dist = (c: readonly number[]) => c.reduce((d, v, i) => d + (v - rgb[i]!) ** 2, 0);
   return (Object.keys(TAB_GROUP_COLORS) as TabGroupColor[]).reduce((best, c) => (dist(TAB_GROUP_COLORS[c]) < dist(TAB_GROUP_COLORS[best]) ? c : best));
 }
+
+/**
+ * External API, as in the original: an extension whose id is listed in configSenderIds sends
+ * { action: 'updateConfig', dataType: 'ini', data: '<config>' }. Returns the new AwsConfig; throws if refused or invalid.
+ */
+export function acceptExternalConfig(message: unknown, senderId: string | undefined, aws: AwsConfig): AwsConfig {
+  const { action, dataType, data } = (message ?? {}) as Record<string, unknown>;
+  if (action !== 'updateConfig') throw new Error('Invalid action');
+  if (dataType !== 'ini') throw new Error('Invalid dataType');
+  const allowed = aws.settings.configSenderIds.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!senderId || !allowed.includes(senderId)) throw new Error('Invalid sender ID');
+  if (typeof data !== 'string') throw new Error('Invalid data');
+  parseAwsConfig(data); // refuse an invalid config rather than break the saved one
+  return { ...aws, ini: data };
+}
