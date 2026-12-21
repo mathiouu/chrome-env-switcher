@@ -10,14 +10,22 @@ Extension Chrome pour basculer entre les environnements (DEV / STAGING / PROD…
 
 ## Mise à jour
 
-Quand une nouvelle version sort, une pastille orange `vX.Y.Z` apparaît dans l'en-tête du popup.
+Quand une nouvelle version sort, un bandeau orange « Mise à jour disponible » apparaît dans le popup.
 
-1. Décompressez le nouveau zip **par-dessus le même dossier**. Avec le même dossier, Chrome garde le même ID d'extension, donc vos plateformes sont conservées.
-   Sur macOS, l'Utilitaire d'archive crée un dossier « … 2 » au lieu d'écraser. Utilisez plutôt le terminal :
-   ```sh
-   curl -L https://github.com/mathiouu/chrome-env-switcher/releases/latest/download/env-switcher.zip -o /tmp/es.zip && unzip -o /tmp/es.zip -d ~/EnvSwitcher
-   ```
-2. Cliquez sur **Recharger** dans le popup (ou sur ↻ dans `chrome://extensions`).
+- **Première fois :** le bouton **Mettre à jour** ouvre les paramètres. Cliquez sur **Mettre à jour vers vX.Y.Z**, puis choisissez le dossier de l'extension, celui indiqué dans `chrome://extensions` (« Charger depuis »). Chrome demande l'accès en écriture : choisissez **Autoriser à chaque visite** pour ne plus le voir. L'extension se met à jour et redémarre.
+- **Ensuite :** un seul clic sur **Mettre à jour** dans le popup suffit. Si Chrome a oublié l'autorisation, le bouton renvoie vers les paramètres pour la redonner.
+
+La configuration est conservée : le dossier ne change pas, donc l'ID de l'extension non plus.
+
+<details>
+<summary>Mise à jour manuelle</summary>
+
+Décompressez le nouveau zip **par-dessus le même dossier**, puis cliquez sur ↻ dans `chrome://extensions`. Sur macOS, l'Utilitaire d'archive crée un dossier « … 2 » au lieu d'écraser : passez plutôt par le terminal :
+
+```sh
+curl -L https://github.com/mathiouu/chrome-env-switcher/releases/latest/download/env-switcher.zip -o /tmp/es.zip && unzip -o /tmp/es.zip -d ~/EnvSwitcher
+```
+</details>
 
 ## Développement
 
@@ -27,9 +35,11 @@ Node ≥ 22 (`nvm use`), pnpm.
 - `pnpm build` : build dans `dist/chrome-mv3/`
 - `pnpm test`, `pnpm compile`
 
+Les builds locaux s'appellent « EnvSwitcher (DEV) » et ne proposent jamais de mise à jour : on les met à jour avec `git pull && pnpm build`.
+
 ### Publier une version
 
-1. Bumpez `version` dans `package.json`, puis committez.
+1. Bumpez `version` dans `package.json`, puis committez avec le message `chore(release): X.Y.Z`.
 2. `git tag vX.Y.Z && git push origin main --tags`
 
 La GitHub Action `release.yml` teste, build et publie la release avec `env-switcher.zip`.
