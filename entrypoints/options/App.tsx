@@ -265,6 +265,11 @@ function UpdateSection({ t }: { t: Messages }) {
   );
 }
 
+/** Shortcut opening the OS emoji picker (a page can't open it itself), if the OS has one. */
+const OS = /Mac/.test(navigator.userAgent) ? 'mac' : /Windows/.test(navigator.userAgent) ? 'win' : null;
+/** Last emoji typed or inserted (flags and ZWJ sequences included), so a new one replaces the old one. */
+const lastEmoji = (s: string) => [...new Intl.Segmenter().segment(s)].at(-1)?.segment ?? '';
+
 const EMOJIS = [
   '🚀', '🛠️', '🧪', '🔥', '⚡', '🌐', '💻', '🖥️', '📱', '🗄️', '📦', '☁️', '🔐', '🔑', '🛡️', '📊',
   '📈', '📝', '📚', '🧩', '⚙️', '🔧', '🐛', '🤖', '🧠', '💬', '📧', '🛒', '💳', '🏦', '🏢', '👥',
@@ -293,11 +298,12 @@ function EmojiPicker({ t, id, value, onChange }: { t: Messages; id: string; valu
           ))}
         </div>
         <div className="mt-3 flex gap-2">
-          <input className={`${input} min-w-0 flex-1`} placeholder={t.otherEmoji} maxLength={8} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+          <input className={`${input} min-w-0 flex-1`} placeholder={t.otherEmoji} value={value ?? ''} onFocus={(e) => e.target.select()} onChange={(e) => onChange(lastEmoji(e.target.value))} />
           <button popoverTarget={id} popoverTargetAction="hide" onClick={() => onChange('')} className="px-2 text-sm text-zinc-400 hover:text-zinc-100">
             {t.none}
           </button>
         </div>
+        {OS && <p className="mt-2 text-xs text-zinc-500">{t.emojiHint[OS]}</p>}
       </div>
     </>
   );
