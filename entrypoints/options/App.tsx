@@ -43,7 +43,7 @@ export default function App() {
   const visible = draft.filter((p) => !q || [p.name, ...p.envs.flatMap((e) => [e.name, e.url])].some((t) => norm(t).includes(q)));
   const addPlatform = () => {
     const p: Platform = { id: crypto.randomUUID(), name: '', envs: DEFAULT_ENVS.map((n, i) => newEnv(i, n)) };
-    setDraft([...draft, p]);
+    setDraft([p, ...draft]); // on top, no scrolling down a long list; sorted on save
     setOpen((o) => new Set([...o, p.id]));
     setQuery('');
   };
@@ -148,7 +148,7 @@ export default function App() {
                   <span className={`inline-block transition-transform ${open.has(p.id) ? 'rotate-90' : ''}`}>▶</span>
                 </button>
                 <EmojiPicker t={t} id={`emoji-${p.id}`} value={p.icon} onChange={(icon) => setPlatform(p.id, { icon })} />
-                <input className={`${input} flex-1 font-medium`} placeholder={t.platformName} value={p.name} onChange={(e) => setPlatform(p.id, { name: e.target.value })} />
+                <input className={`${input} flex-1 font-medium`} placeholder={t.platformName} value={p.name} autoFocus={!p.name} onChange={(e) => setPlatform(p.id, { name: e.target.value })} />
                 <button
                   onClick={() => confirm(t.confirmDelete(p.name)) && setDraft(draft.filter((x) => x.id !== p.id))}
                   className="rounded-md px-3 text-sm text-red-400 hover:bg-red-500/10"
@@ -190,19 +190,21 @@ export default function App() {
             </div>
           ))}
 
-          {errors.length > 0 && dirty && (
-            <ul className="space-y-1 rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
-              {errors.map((e) => <li key={e}>{e}</li>)}
-            </ul>
-          )}
-
-          <div className="sticky bottom-0 flex justify-end gap-2 bg-zinc-950/90 py-3 backdrop-blur">
-            <button disabled={!dirty} onClick={() => setDraft(sortByName(config.platforms))} className="rounded-md px-4 py-2 text-sm text-zinc-400 hover:text-zinc-100 disabled:opacity-40">
-              {t.cancel}
-            </button>
-            <button disabled={!dirty || errors.length > 0} onClick={() => { const platforms = sortByName(draft); save({ ...config, platforms }); setDraft(platforms); }} className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40">
-              {t.save}
-            </button>
+          {/* Sticky, with the errors: they explain why Save is disabled, wherever the edited platform is. */}
+          <div className="sticky bottom-0 space-y-2 bg-zinc-950/90 py-3 backdrop-blur">
+            {errors.length > 0 && dirty && (
+              <ul className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
+                {errors.map((e) => <li key={e}>{e}</li>)}
+              </ul>
+            )}
+            <div className="flex justify-end gap-2">
+              <button disabled={!dirty} onClick={() => setDraft(sortByName(config.platforms))} className="rounded-md px-4 py-2 text-sm text-zinc-400 hover:text-zinc-100 disabled:opacity-40">
+                {t.cancel}
+              </button>
+              <button disabled={!dirty || errors.length > 0} onClick={() => { const platforms = sortByName(draft); save({ ...config, platforms }); setDraft(platforms); }} className="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium hover:bg-sky-500 disabled:opacity-40">
+                {t.save}
+              </button>
+            </div>
           </div>
         </section>
       </div>
