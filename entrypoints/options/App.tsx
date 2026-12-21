@@ -6,6 +6,7 @@ import { useConfig } from '@/lib/storage';
 import type { Environment, Language, OpenMode, Platform, Settings } from '@/lib/types';
 import { checkUpdate, getFolder, installUpdate, isDevBuild, pickFolder } from '@/lib/update';
 import { parseBaseUrl, validatePlatforms } from '@/lib/url';
+import { AwsSection } from './AwsSection';
 
 const PALETTE = ['#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#a855f7', '#14b8a6'];
 const DEFAULT_ENVS = ['DEV', 'STAGING', 'PROD'];
@@ -205,6 +206,8 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        <AwsSection t={t} />
       </div>
     </div>
   );
