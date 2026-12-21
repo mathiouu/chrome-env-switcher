@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from './i18n';
-import { exportConfig, matchesQuery, parseConfig, sameData } from './config';
+import { exportConfig, matchesQuery, matchingEnvs, parseConfig, sameData } from './config';
 import type { Config } from './types';
 
 const t = messages('fr');
@@ -37,5 +37,11 @@ describe('matchesQuery', () => {
   it('matches name, env name and url, ignoring case and accents', () => {
     for (const q of ['', ' defi ', 'PORT', 'dev', 'x.com']) expect(matchesQuery(p, q)).toBe(true);
     expect(matchesQuery(p, 'prod')).toBe(false);
+  });
+  it('narrows envs with several words', () => {
+    const q = { ...p, envs: [...p.envs, { id: 'x', name: 'PROD', url: 'https://x.com', color: '#ef4444' }] };
+    expect(matchingEnvs(q, 'portal').map((e) => e.name)).toEqual(['DEV', 'PROD']);
+    expect(matchingEnvs(q, 'port pro').map((e) => e.name)).toEqual(['PROD']);
+    expect(matchesQuery(q, 'portal staging')).toBe(false);
   });
 });

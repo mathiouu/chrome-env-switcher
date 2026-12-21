@@ -8,6 +8,10 @@ Extension Chrome pour basculer entre les environnements (DEV / STAGING / PROD…
 2. Décompressez-le dans un dossier **permanent** (ex. `~/EnvSwitcher`) : Chrome charge l'extension depuis ce dossier.
 3. Ouvrez `chrome://extensions`, activez le **mode développeur**, puis **Charger l'extension non empaquetée** → choisissez le dossier.
 
+## Utilisation
+
+`Alt+Shift+E` (⌥⇧E sur Mac) ouvre le popup, modifiable dans `chrome://extensions/shortcuts`. Tapez une partie du nom de la plateforme et de l'environnement (ex. « air prod »), puis **Entrée** ; **↑↓** pour choisir un autre résultat, **⌘/Ctrl+Entrée** pour un nouvel onglet.
+
 ## Mise à jour
 
 Quand une nouvelle version sort, un bandeau orange « Mise à jour disponible » apparaît dans le popup.

@@ -12,6 +12,8 @@ export default defineConfig({
     permissions: ['storage', 'activeTab'],
     // One-click update: download the release zip (github.com redirects to release-assets.githubusercontent.com).
     host_permissions: ['https://github.com/*', 'https://*.githubusercontent.com/*'],
+    // Opens the popup; users can change it in chrome://extensions/shortcuts.
+    commands: { _execute_action: { suggested_key: { default: 'Alt+Shift+E' } } },
   },
   vite: () => ({ plugins: [tailwindcss()] }),
 });

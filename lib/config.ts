@@ -19,11 +19,23 @@ export const sortByName = (platforms: Platform[]) =>
 /** Lowercase, accent-free, for search. */
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-/** True if the query is empty or found in the platform's name, an env name or an env URL (case and accent insensitive). */
-export function matchesQuery(p: Platform, query: string): boolean {
-  const q = norm(query.trim());
-  return !q || [p.name, ...p.envs.flatMap((e) => [e.name, e.url])].some((t) => norm(t).includes(q));
+const words = (query: string) => norm(query).split(/\s+/).filter(Boolean);
+
+/**
+ * Envs of the platform matching every word of the query, each found in the platform name, the env name or the env URL
+ * (case and accent insensitive): "air prod" → Airflow's PROD. Empty query: every env.
+ */
+export function matchingEnvs(p: Platform, query: string): Environment[] {
+  const ws = words(query);
+  return p.envs.filter((e) => {
+    const text = norm(`${p.name} ${e.name} ${e.url}`);
+    return ws.every((w) => text.includes(w));
+  });
 }
+
+/** True if the query matches one of the platform's envs (see matchingEnvs) or its name alone. */
+export const matchesQuery = (p: Platform, query: string) =>
+  matchingEnvs(p, query).length > 0 || words(query).every((w) => norm(p.name).includes(w));
 
 /** Bumped if the export format ever changes, so old files can be migrated on import. */
 const FORMAT_VERSION = 1;
