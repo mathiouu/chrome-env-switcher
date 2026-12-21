@@ -2,9 +2,10 @@ import type { MouseEvent } from 'react';
 import type { Environment } from './types';
 
 /** Colored env chip shared by popup sections. */
-export function EnvButton({ env, active, onClick }: {
+export function EnvButton({ env, active, small, onClick }: {
   env: Environment;
   active?: boolean;
+  small?: boolean;
   onClick: (e: MouseEvent) => void;
 }) {
   return (
@@ -12,7 +13,7 @@ export function EnvButton({ env, active, onClick }: {
       onClick={onClick}
       title={env.url}
       style={{ borderColor: env.color, background: active ? env.color + '33' : undefined }}
-      className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition hover:bg-zinc-800 ${
+      className={`flex items-center gap-1.5 rounded-md border font-semibold transition ${small ? 'px-1.5 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'} hover:bg-zinc-800 ${
         active ? 'cursor-default text-white' : 'text-zinc-300'
       }`}
     >

@@ -16,6 +16,15 @@ const canonical = (v: unknown) =>
 export const sortByName = (platforms: Platform[]) =>
   [...platforms].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
+/** Lowercase, accent-free, for search. */
+const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+/** True if the query is empty or found in the platform's name, an env name or an env URL (case and accent insensitive). */
+export function matchesQuery(p: Platform, query: string): boolean {
+  const q = norm(query.trim());
+  return !q || [p.name, ...p.envs.flatMap((e) => [e.name, e.url])].some((t) => norm(t).includes(q));
+}
+
 /** Bumped if the export format ever changes, so old files can be migrated on import. */
 const FORMAT_VERSION = 1;
 

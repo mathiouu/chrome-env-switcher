@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { messages } from './i18n';
-import { exportConfig, parseConfig, sameData } from './config';
+import { exportConfig, matchesQuery, parseConfig, sameData } from './config';
 import type { Config } from './types';
 
 const t = messages('fr');
@@ -30,4 +30,12 @@ describe('import / export', () => {
 it('sameData ignores key order, not content', () => {
   expect(sameData([{ a: 1, b: { c: 2, d: 3 } }], [{ b: { d: 3, c: 2 }, a: 1 }])).toBe(true);
   expect(sameData([{ a: 1 }], [{ a: 2 }])).toBe(false);
+});
+
+describe('matchesQuery', () => {
+  const p = { ...config.platforms[0]!, name: 'Défi Portal' };
+  it('matches name, env name and url, ignoring case and accents', () => {
+    for (const q of ['', ' defi ', 'PORT', 'dev', 'x.com']) expect(matchesQuery(p, q)).toBe(true);
+    expect(matchesQuery(p, 'prod')).toBe(false);
+  });
 });

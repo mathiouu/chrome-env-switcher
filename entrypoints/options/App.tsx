@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { browser } from 'wxt/browser';
-import { exportConfig, parseConfig, sameData, sortByName } from '@/lib/config';
+import { exportConfig, matchesQuery, parseConfig, sameData, sortByName } from '@/lib/config';
 import { messages, updateErrorText, type Messages } from '@/lib/i18n';
 import { useConfig } from '@/lib/storage';
 import type { Environment, Language, OpenMode, Platform, Settings } from '@/lib/types';
@@ -12,8 +12,6 @@ const DEFAULT_ENVS = ['DEV', 'STAGING', 'PROD'];
 const LANGUAGES: [Language, string, string][] = [['fr', '🇫🇷', 'Français'], ['en', '🇬🇧', 'English']];
 
 const newEnv = (i: number, name = ''): Environment => ({ id: crypto.randomUUID(), name, url: '', color: PALETTE[i % PALETTE.length]! });
-/** Lowercase, accent-free, for search. */
-const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const input = 'rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-sm outline-none focus:border-sky-500';
 
 export default function App() {
@@ -39,8 +37,7 @@ export default function App() {
   const setEnv = (p: Platform, id: string, patch: Partial<Environment>) =>
     setPlatform(p.id, { envs: p.envs.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
   const toggle = (id: string) => setOpen((o) => new Set(o.has(id) ? [...o].filter((x) => x !== id) : [...o, id]));
-  const q = norm(query.trim());
-  const visible = draft.filter((p) => !q || [p.name, ...p.envs.flatMap((e) => [e.name, e.url])].some((t) => norm(t).includes(q)));
+  const visible = draft.filter((p) => matchesQuery(p, query));
   const addPlatform = () => {
     const p: Platform = { id: crypto.randomUUID(), name: '', envs: DEFAULT_ENVS.map((n, i) => newEnv(i, n)) };
     setDraft([p, ...draft]); // on top, no scrolling down a long list; sorted on save

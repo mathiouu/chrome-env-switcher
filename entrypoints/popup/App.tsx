@@ -1,27 +1,28 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
-import { sortByName } from '@/lib/config';
+import { matchesQuery, sortByName } from '@/lib/config';
 import { messages, updateErrorText } from '@/lib/i18n';
-import { useConfig } from '@/lib/storage';
+import { addRecent, getRecent, useConfig } from '@/lib/storage';
 import type { Environment, Platform } from '@/lib/types';
 import { buildTargetUrl, detect } from '@/lib/url';
 import { canWrite, checkUpdate, getFolder, installUpdate, README_URL } from '@/lib/update';
 
-const VISIBLE = 5;
 
 export default function App() {
   const [config] = useConfig();
   const [tab, setTab] = useState<{ id?: number; url?: string }>({});
   const [pending, setPending] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState('');
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [update, setUpdate] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
   useEffect(() => {
     checkUpdate().then(setUpdate);
+    getRecent().then(setRecentIds);
     browser.tabs.query({ active: true, currentWindow: true }).then(([t]) => setTab({ id: t?.id, url: t?.url }));
   }, []);
 
@@ -30,8 +31,10 @@ export default function App() {
   document.documentElement.lang = t.lang;
   const current = tab.url ? detect(config.platforms, tab.url) : null;
   // The current platform is already shown above: don't repeat it in the list.
-  const sorted = sortByName(config.platforms.filter((p) => p.id !== current?.platform.id));
-  const shown = expanded ? sorted : sorted.slice(0, VISIBLE);
+  const others = config.platforms.filter((p) => p.id !== current?.platform.id);
+  // Searching: every match, by name. Otherwise: recently used first, then the rest by name.
+  const recent = query ? [] : recentIds.flatMap((id) => others.filter((p) => p.id === id));
+  const rest = sortByName(others.filter((p) => !recent.includes(p) && matchesQuery(p, query)));
 
   async function runUpdate() {
     const dir = await getFolder();
@@ -53,8 +56,9 @@ export default function App() {
     window.close();
   }
 
-  function select(platform: Platform, env: Environment, e: MouseEvent) {
+  async function select(platform: Platform, env: Environment, e: MouseEvent) {
     if (current?.env.id === env.id) return;
+    await addRecent(platform.id); // before open(), which closes the popup
     const source = current?.platform.id === platform.id ? { env: current.env, url: tab.url! } : undefined;
     const url = buildTargetUrl(env, config!.settings, source);
     // Ctrl/Cmd-click always opens a new tab, like a regular link.
@@ -63,8 +67,20 @@ export default function App() {
     else open(url, mode);
   }
 
+  // One line per platform: the name stands out on the left, small env chips on the right.
+  const row = (p: Platform) => (
+    <li key={p.id} className="flex items-center gap-2 rounded-md px-1 py-1 hover:bg-zinc-900">
+      <span className="min-w-0 flex-1 truncate font-semibold text-zinc-100" title={p.name}>{p.icon} {p.name}</span>
+      <div className="flex max-w-[65%] flex-wrap justify-end gap-1">
+        {p.envs.map((env) => (
+          <EnvButton key={env.id} small env={env} onClick={(e) => select(p, env, e)} />
+        ))}
+      </div>
+    </li>
+  );
+
   return (
-    <div className="w-80 bg-zinc-950 p-3 text-sm text-zinc-100">
+    <div className="w-96 bg-zinc-950 p-3 text-sm text-zinc-100">
       <header className="mb-3 flex items-center justify-between">
         <h1 className="flex items-center gap-2 font-bold tracking-tight">
           <img src={logo} alt="" className="size-5" />
@@ -126,28 +142,21 @@ export default function App() {
             {t.addPlatform}
           </button>
         </p>
-      ) : sorted.length > 0 && (
+      ) : others.length > 0 && (
         <section>
-          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-            {current ? t.otherPlatforms : t.allPlatforms}
-          </h2>
-          <ul className="max-h-96 space-y-2 overflow-y-auto">
-            {shown.map((p) => (
-              <li key={p.id}>
-                <p className="mb-1 text-xs font-medium text-zinc-300">{p.icon} {p.name}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {p.envs.map((env) => (
-                    <EnvButton key={env.id} env={env} active={env.id === current?.env.id} onClick={(e) => select(p, env, e)} />
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {sorted.length > VISIBLE && (
-            <button onClick={() => setExpanded(!expanded)} className="mt-2 w-full rounded-md py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100">
-              {expanded ? t.showLess : t.showMore(sorted.length - VISIBLE)}
-            </button>
-          )}
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="mb-2 w-full rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 outline-none focus:border-sky-500"
+          />
+          <div className="max-h-[26rem] space-y-3 overflow-y-auto">
+            {recent.length > 0 && <PlatformList title={t.recent} platforms={recent} row={row} />}
+            {rest.length > 0 && <PlatformList title={recent.length || current ? t.otherPlatforms : t.allPlatforms} platforms={rest} row={row} />}
+            {query && rest.length === 0 && <p className="py-4 text-center text-zinc-400">{t.noMatch(query)}</p>}
+          </div>
         </section>
       )}
 
@@ -163,6 +172,15 @@ export default function App() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function PlatformList({ title, platforms, row }: { title: string; platforms: Platform[]; row: (p: Platform) => ReactNode }) {
+  return (
+    <div>
+      <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{title}</h2>
+      <ul>{platforms.map(row)}</ul>
     </div>
   );
 }
