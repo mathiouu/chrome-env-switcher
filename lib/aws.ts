@@ -26,7 +26,7 @@ export interface AwsConfig {
 
 export const DEFAULT_AWS: AwsConfig = {
   ini: '',
-  settings: { hideAccountId: false, showOnlyMatchingRoles: false, signinEndpointInHere: false, autoTabGrouping: false, configSenderIds: '' },
+  settings: { hideAccountId: true, showOnlyMatchingRoles: false, signinEndpointInHere: false, autoTabGrouping: false, configSenderIds: '' },
 };
 
 /** A role the user can switch to. */
@@ -91,6 +91,16 @@ const withBaseDefaults = (t: Base['targets'][number], base: Base): Role => ({
   role_name: t.role_name || base.target_role_name!,
   region: t.region || base.target_region,
 });
+
+/**
+ * The configured role the console is currently switched to, if any: same account, and same role name when the
+ * account has several roles in the config.
+ */
+export function currentRole(roles: Role[], user: ConsoleUser): Role | undefined {
+  if (!user.roleDisplayNameAccount) return undefined; // not switched: on the base account
+  const inAccount = roles.filter((r) => r.aws_account_id === accountIdOf(user.roleDisplayNameAccount!));
+  return inAccount.length > 1 ? inAccount.find((r) => r.role_name.split('/').pop() === user.roleDisplayNameUser) : inAccount[0];
+}
 
 /** Every role of the config, whatever the account: for the search outside the console. */
 export const allRoles = (set: ProfileSet): Role[] => [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceptExternalConfig, allRoles, DEFAULT_AWS, tabGroupColor, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
+import { acceptExternalConfig, allRoles, currentRole, DEFAULT_AWS, tabGroupColor, consoleRegion, displayName, isAwsConsole, parseAwsConfig, redirectUri, switchRoleUrl, targetRoles, type ConsoleUser } from './aws';
 
 // Examples from the AWS Extend Switch Roles README.
 const set = parseAwsConfig(`
@@ -125,5 +125,19 @@ describe('acceptExternalConfig', () => {
     expect(() => acceptExternalConfig(msg, 'abc', DEFAULT_AWS)).toThrow('Invalid sender ID');
     expect(() => acceptExternalConfig({ ...msg, action: 'other' }, 'abc', aws)).toThrow('Invalid action');
     expect(() => acceptExternalConfig({ ...msg, data: '[p]\nrole_name = r' }, 'abc', aws)).toThrow(/account ID/);
+  });
+});
+
+describe('currentRole', () => {
+  const roles = allRoles(set);
+  const on = (account: string, role: string) => currentRole(roles, { ...user('0000-1111-2222'), roleDisplayNameAccount: account, roleDisplayNameUser: role });
+  it('finds the role switched to by account, then by role name if the account has several', () => {
+    expect(on('2109-8765-4321', 'whatever')?.name).toBe('Org1-Account2-Role2');
+    expect(on('1234-5678-9012', 'Role1')?.name).toBe('Org1-Account1-Role1');
+    expect(on('1234-5678-9012', 'marketingadmin')?.name).toBe('marketingadmin');
+  });
+  it('finds none on the base account or an unknown one', () => {
+    expect(currentRole(roles, user('0000-1111-2222'))).toBeUndefined();
+    expect(on('9999-9999-9999', 'x')).toBeUndefined();
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
 import logo from '@/assets/logo.svg';
 import { EnvButton } from '@/lib/EnvButton';
-import { allRoles, isAwsConsole, parseAwsConfig, switchRoleUrl, targetRoles, type Role } from '@/lib/aws';
+import { allRoles, currentRole, isAwsConsole, parseAwsConfig, switchRoleUrl, targetRoles, type Role } from '@/lib/aws';
 import { loadConsole, openSession, switchRole, type ConsoleInfo } from '@/lib/aws-page';
 import { matchesQuery, matchesText, matchingEnvs, sortByName } from '@/lib/config';
 import { messages, updateErrorText } from '@/lib/i18n';
@@ -57,8 +57,9 @@ export default function App() {
     // On a console page: the roles reachable from the logged-in account. Elsewhere: all of them.
     if (set) roles = consoleInfo ? targetRoles(set, consoleInfo.user, aws!.settings.showOnlyMatchingRoles) : allRoles(set);
   } catch {} // invalid config: the options page says so
-  // Listed on a console page, like the original popup; elsewhere only found by search.
-  const shownRoles = consoleInfo || searching ? roles.filter((r) => matchesText(`aws ${r.name} ${r.aws_account_id} ${r.role_name}`, query)) : [];
+  // On a console page they're in the "you are on" card above; the list shows them only while searching, like platforms.
+  // Searched by name and account, as the original: role names often contain env words (allow-dev-access…).
+  const shownRoles = searching ? roles.filter((r) => matchesText(`aws ${r.name} ${r.aws_account_id}`, query)) : [];
 
   // Every role and env chip in display order, for ↑↓ and Enter.
   type Item = { role: Role } | { p: Platform; env: Environment };
@@ -110,8 +111,12 @@ export default function App() {
     else open(url, mode);
   }
 
+  // The role the console is on: highlighted like the current env, and not switched to again.
+  const activeRole = consoleInfo ? currentRole(roles, consoleInfo.user) : undefined;
+
   async function selectRole(role: Role, e: { ctrlKey: boolean; metaKey: boolean }) {
     const newTab = e.ctrlKey || e.metaKey;
+    if (role === activeRole && !newTab) return;
     if (consoleInfo && tab.id != null && !newTab) {
       setAwsError(null);
       try {
@@ -137,19 +142,28 @@ export default function App() {
       ? `${consoleInfo.user.roleDisplayNameUser} @ ${consoleInfo.user.roleDisplayNameAccount}`
       : `${consoleInfo.user.loginDisplayNameUser} @ ${consoleInfo.user.loginDisplayNameAccount}`
     : null;
+  /** A role drawn as an env chip: same look as the platforms' (names in capitals, like DEV / PROD; display only). */
+  const roleEnv = (role: Role, i: number): Environment => ({ id: `${i}`, name: role.name.toUpperCase(), url: `${role.role_name}@${role.aws_account_id}`, color: `#${role.color || 'aaaaaa'}` });
   const roleRow = (role: Role, i: number) => (
     <li key={`${i}-${role.name}`}>
       <button
         onClick={(e) => selectRole(role, e)}
         title={`${role.role_name}@${role.aws_account_id}`}
+        aria-current={role === activeRole || undefined}
         data-selected={role === selectedRole || undefined}
-        className={`flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-zinc-900 ${role === selectedRole ? 'ring-2 ring-sky-400' : ''}`}
+        className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left ${role === activeRole ? 'cursor-default bg-zinc-800' : 'hover:bg-zinc-900'} ${role === selectedRole ? 'ring-2 ring-sky-400' : ''}`}
       >
-        <span
-          className="size-3 shrink-0 rounded-sm bg-cover"
-          style={{ background: role.color || !role.image ? `#${role.color || 'aaaaaa'}` : undefined, backgroundImage: role.image ? `url("${role.image.replace(/"/g, '')}")` : undefined }}
-        />
-        <span className="min-w-0 flex-1 truncate font-semibold text-zinc-100">{role.name}</span>
+        <span className="relative flex size-3 shrink-0">
+          {role === activeRole && (
+            // "Live" ping, as on the current env's chip.
+            <span className="absolute inline-flex size-full animate-ping rounded-sm opacity-75" style={{ background: `#${role.color || 'aaaaaa'}` }} />
+          )}
+          <span
+            className="relative inline-flex size-3 rounded-sm bg-cover"
+            style={{ background: role.color || !role.image ? `#${role.color || 'aaaaaa'}` : undefined, backgroundImage: role.image ? `url("${role.image.replace(/"/g, '')}")` : undefined }}
+          />
+        </span>
+        <span className="min-w-0 flex-1 truncate font-semibold text-zinc-100">{role.name.toUpperCase()}</span>
         {!aws!.settings.hideAccountId && <span className="font-mono text-xs text-zinc-500">{role.aws_account_id}</span>}
       </button>
     </li>
@@ -211,6 +225,27 @@ export default function App() {
         </section>
       )}
 
+      {consoleInfo && roles.length > 0 && (
+        // On an AWS console: the same "you are on" card as for a platform, the roles as its envs.
+        <section className="mb-3 rounded-lg border-l-4 bg-zinc-900 p-3" style={{ borderColor: activeRole ? `#${activeRole.color || 'aaaaaa'}` : '#52525b' }}>
+          <p className="mb-2 truncate text-xs text-zinc-400" title={who ?? undefined}>
+            {t.youAreOn} <span className="font-semibold text-zinc-100">☁️ AWS</span>
+            {' · '}
+            {activeRole ? (
+              <span className="font-semibold" style={{ color: `#${activeRole.color || 'aaaaaa'}` }}>{activeRole.name.toUpperCase()}</span>
+            ) : (
+              <span className="text-zinc-300">{who}</span>
+            )}
+          </p>
+          {awsError && <p className="mb-2 text-xs text-red-300">{awsError}</p>}
+          <div className="flex flex-wrap gap-1.5">
+            {roles.map((role, i) => (
+              <EnvButton key={`${i}-${role.name}`} env={roleEnv(role, i)} active={role === activeRole} onClick={(e) => selectRole(role, e)} />
+            ))}
+          </div>
+        </section>
+      )}
+
       {current && (
         <section
           className="mb-3 rounded-lg border-l-4 bg-zinc-900 p-3"
@@ -254,12 +289,25 @@ export default function App() {
           <div className="max-h-[26rem] space-y-3 overflow-y-auto">
             {shownRoles.length > 0 && (
               <div>
-                <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  {t.awsTitle}
-                  {who && <span className="ml-1 normal-case tracking-normal text-zinc-400">· {t.awsLoggedAs(who)}</span>}
-                </h2>
-                {awsError && <p className="mb-1 text-xs text-red-300">{awsError}</p>}
-                <ul>{shownRoles.map(roleRow)}</ul>
+                <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{t.awsTitle}</h2>
+                {/* Only when the current role isn't in the list (base account, unknown role): who is signed in, on one line. */}
+                {aws!.settings.hideAccountId ? (
+                  // Without account ids, roles fit on one line, as chips like the envs.
+                  <div className="flex flex-wrap gap-1 px-1 py-1">
+                    {shownRoles.map((role, i) => (
+                      <EnvButton
+                        key={`${i}-${role.name}`}
+                        small
+                        env={roleEnv(role, i)}
+                        active={role === activeRole}
+                        selected={role === selectedRole}
+                        onClick={(e) => selectRole(role, e)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <ul>{shownRoles.map(roleRow)}</ul>
+                )}
               </div>
             )}
             {recent.length > 0 && <PlatformList title={t.recent} platforms={recent} row={row} />}
