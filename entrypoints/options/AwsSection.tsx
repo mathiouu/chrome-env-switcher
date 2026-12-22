@@ -61,8 +61,8 @@ export function AwsSection({ t }: { t: Messages }) {
       </div>
       <div className="flex flex-col gap-2 text-sm">
         {checks.map(([k, label]) => (
-          <label key={k} className="flex items-center gap-2">
-            <input type="checkbox" checked={aws.settings[k] as boolean} onChange={(e) => check(k, e.target.checked)} />
+          <label key={k} className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={aws.settings[k] as boolean} onChange={(e) => check(k, e.target.checked)} />
             {label}
           </label>
         ))}
